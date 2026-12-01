@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 namespace YMH219.ImageClassifier;
 
 partial class Form1
@@ -352,9 +352,9 @@ partial class Form1
         ((System.ComponentModel.ISupportInitialize)picPreview).EndInit();
         pnlRight.ResumeLayout(false);
         grpBatchResults.ResumeLayout(false);
-        ((System.ComponentModel.ISupportInitialize)dgvBatch).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)dgvBatch).EndInit();
         grpAllScores.ResumeLayout(false);
-        ((System.ComponentModel.ISupportInitialize)dgvScores).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)dgvScores).EndInit();
         grpPrediction.ResumeLayout(false);
         grpPrediction.PerformLayout();
         statusStrip.ResumeLayout(false);

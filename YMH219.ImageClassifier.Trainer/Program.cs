@@ -1,4 +1,4 @@
-﻿using Microsoft.ML;
+using Microsoft.ML;
 using Microsoft.ML.Data;
 using YMH219.ImageClassifier.Trainer;
 
@@ -17,7 +17,7 @@ Directory.CreateDirectory(assetsDir);
 var modelOutputPath = Path.Combine(assetsDir, "image-classifier-model.zip");
 
 Console.WriteLine("1/4 Sentetik goruntu veri seti olusturuluyor...");
-DatasetGenerator.GenerateDataset(datasetDir, imagesPerCategory: 120, seed: 42);
+DatasetGenerator.GenerateDataset(datasetDir, imagesPerCategory: 200, seed: 42);
 DatasetGenerator.GenerateSampleFolder(sampleDir, imagesPerCategory: 3, seed: 2026);
 
 var records = Directory
@@ -44,8 +44,8 @@ var pipeline = mlContext.Transforms.Conversion
         inputColumnName: nameof(ImageInputRecord.ImagePath)))
     .Append(mlContext.Transforms.ResizeImages(
         outputColumnName: "ResizedImage",
-        imageWidth: 64,
-        imageHeight: 64,
+        imageWidth: 32,
+        imageHeight: 32,
         inputColumnName: "Image"))
     .Append(mlContext.Transforms.ExtractPixels(
         outputColumnName: "Features",
@@ -56,7 +56,7 @@ var pipeline = mlContext.Transforms.Conversion
     .Append(mlContext.MulticlassClassification.Trainers.LbfgsMaximumEntropy(
         labelColumnName: "LabelKey",
         featureColumnName: "Features",
-        l2Regularization: 0.01f))
+        l2Regularization: 0.05f))
     .Append(mlContext.Transforms.Conversion.MapKeyToValue(
         outputColumnName: "PredictedLabel",
         inputColumnName: "PredictedLabel"));
