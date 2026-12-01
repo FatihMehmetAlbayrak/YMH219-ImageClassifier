@@ -1,0 +1,35 @@
+## Visual Studio / .NET
+.vs/
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+[Bb]uild/
+[Bb]ld/
+[Ll]og/
+[Ll]ogs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+.vscode/
+*.nupkg
+*.snupkg
+packages/
+artifacts/
+
+## OS generated
+Thumbs.db
+.DS_Store
+
+## Temporary training cache
+**/dataset_cache/

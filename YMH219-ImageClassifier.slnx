@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="YMH219.ImageClassifier.Tests/YMH219.ImageClassifier.Tests.csproj" />
+  <Project Path="YMH219.ImageClassifier.Trainer/YMH219.ImageClassifier.Trainer.csproj" />
+  <Project Path="YMH219.ImageClassifier/YMH219.ImageClassifier.csproj" />
+</Solution>
