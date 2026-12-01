@@ -31,5 +31,6 @@ artifacts/
 Thumbs.db
 .DS_Store
 
-## Temporary training cache
+## Temporary training cache & generated full dataset
 **/dataset_cache/
+Dataset/
