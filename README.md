@@ -102,6 +102,6 @@ Kullanıcının seçtiği (veya sürükleyip bıraktığı) bir görüntüyü e�
 
 ## Öğrenci Bilgileri
 
-- **Ad Soyad:** Fatih Albayrak
-- **Öğrenci No:** *(Öğrenci numaranızı buraya ekleyin)*
+- **Ad Soyad:** Fatih Mehmet Albayrak
+- **Öğrenci No:** 250542001
 - **Ders:** YMH 219 — Nesne Tabanlı Programlama
