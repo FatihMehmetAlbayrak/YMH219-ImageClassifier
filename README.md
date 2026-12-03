@@ -34,7 +34,7 @@ Kullanıcının seçtiği (veya sürükleyip bıraktığı) bir görüntüyü e�
 
 1. **Depoyu klonlayın:**
    ```bash
-   git clone https://github.com/fatih-mhmt1702/YMH219-ImageClassifier.git
+   git clone https://github.com/FatihMehmetAlbayrak/YMH219-ImageClassifier.git
    cd YMH219-ImageClassifier
    ```
 2. **Bağımlılıkları yükleyin ve çözümü derleyin:**
