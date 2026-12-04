@@ -15,6 +15,7 @@ public interface IImageClassifierService : IDisposable
     ImagePredictionResult Predict(string imagePath);
     Task<BatchPredictionReport> PredictFolderAsync(
         string folderPath,
+        bool includeSubdirectories = false,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
 }

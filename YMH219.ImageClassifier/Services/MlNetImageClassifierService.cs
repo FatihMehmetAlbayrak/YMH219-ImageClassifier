@@ -116,6 +116,7 @@ public sealed class MlNetImageClassifierService : IImageClassifierService
 
     public Task<BatchPredictionReport> PredictFolderAsync(
         string folderPath,
+        bool includeSubdirectories = false,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -131,10 +132,14 @@ public sealed class MlNetImageClassifierService : IImageClassifierService
             throw new DirectoryNotFoundException($"Secilen klasor bulunamadi: '{folderPath}'.");
         }
 
+        var searchOption = includeSubdirectories
+            ? SearchOption.AllDirectories
+            : SearchOption.TopDirectoryOnly;
+
         return Task.Run(() =>
         {
             var files = Directory
-                .EnumerateFiles(folderPath, "*.*", SearchOption.TopDirectoryOnly)
+                .EnumerateFiles(folderPath, "*.*", searchOption)
                 .Where(f => DefaultExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
                 .ToList();

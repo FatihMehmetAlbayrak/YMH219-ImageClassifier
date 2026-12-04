@@ -1,11 +1,12 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using YMH219.ImageClassifier.Models;
 
 namespace YMH219.ImageClassifier.Services;
 
 /// <summary>
-/// Exports classification results to CSV or plain-text report files.
+/// Exports classification results to CSV, JSON, or plain-text report files.
 /// </summary>
 public interface IResultExporter
 {
@@ -14,6 +15,11 @@ public interface IResultExporter
 
 public sealed class PredictionResultExporter : IResultExporter
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
     public void Export(string filePath, IEnumerable<ImagePredictionResult> results)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -21,6 +27,32 @@ public sealed class PredictionResultExporter : IResultExporter
 
         var items = results.ToList();
         var ext = Path.GetExtension(filePath).ToLowerInvariant();
+
+        if (ext == ".json")
+        {
+            var payload = new
+            {
+                OlusturmaTarihi = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                ToplamKayit = items.Count,
+                Sonuclar = items.Select(r => new
+                {
+                    DosyaAdi = r.FileName,
+                    TamYol = r.ImagePath,
+                    TahminEdilenKategori = r.PredictedLabel,
+                    GuvenSkoruYuzde = Math.Round(r.Confidence * 100f, 2),
+                    SureMs = Math.Round(r.InferenceTime.TotalMilliseconds, 1),
+                    TumSkorlar = r.AllScores.Select(s => new
+                    {
+                        s.Label,
+                        GuvenYuzde = Math.Round(s.Confidence * 100f, 2)
+                    })
+                })
+            };
+
+            var json = JsonSerializer.Serialize(payload, JsonOptions);
+            File.WriteAllText(filePath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            return;
+        }
 
         var sb = new StringBuilder();
         if (ext == ".csv")

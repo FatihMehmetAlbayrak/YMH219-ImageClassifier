@@ -92,15 +92,95 @@ public sealed class ClassifierServiceTests : IDisposable
 
         var exporter = new PredictionResultExporter();
         var csvPath = Path.Combine(_tempDir, "results.csv");
+        var jsonPath = Path.Combine(_tempDir, "results.json");
         var txtPath = Path.Combine(_tempDir, "results.txt");
 
         exporter.Export(csvPath, report.Results);
+        exporter.Export(jsonPath, report.Results);
         exporter.Export(txtPath, report.Results);
 
         Assert.True(File.Exists(csvPath));
+        Assert.True(File.Exists(jsonPath));
         Assert.True(File.Exists(txtPath));
         Assert.Contains("TahminEdilenKategori", File.ReadAllText(csvPath));
+        Assert.Contains("\"TahminEdilenKategori\"", File.ReadAllText(jsonPath));
         Assert.Contains("ML.NET Goruntu Siniflandirma Raporu", File.ReadAllText(txtPath));
+    }
+
+    [Fact]
+    public async Task PredictFolderAsync_EmptyFolder_ReturnsEmptyReport()
+    {
+        using var service = new MlNetImageClassifierService();
+        var modelPath = Path.Combine(GetSolutionRoot(), "YMH219.ImageClassifier", "Assets", "image-classifier-model.zip");
+        service.LoadModel(modelPath);
+
+        var emptyDir = Path.Combine(_tempDir, "empty");
+        Directory.CreateDirectory(emptyDir);
+
+        var report = await service.PredictFolderAsync(emptyDir);
+
+        Assert.Empty(report.Results);
+        Assert.Empty(report.Errors);
+    }
+
+    [Fact]
+    public async Task PredictFolderAsync_SubdirectoriesOption_ControlsNestedDiscovery()
+    {
+        using var service = new MlNetImageClassifierService();
+        var root = GetSolutionRoot();
+        var modelPath = Path.Combine(root, "YMH219.ImageClassifier", "Assets", "image-classifier-model.zip");
+        service.LoadModel(modelPath);
+
+        var parentDir = Path.Combine(_tempDir, "nested");
+        var childDir = Path.Combine(parentDir, "sub");
+        Directory.CreateDirectory(childDir);
+        File.Copy(
+            Path.Combine(root, "SampleImages", "ornek_daire_1.png"),
+            Path.Combine(childDir, "nested_daire.png"));
+
+        var topOnly = await service.PredictFolderAsync(parentDir, includeSubdirectories: false);
+        var withSub = await service.PredictFolderAsync(parentDir, includeSubdirectories: true);
+
+        Assert.Empty(topOnly.Results);
+        Assert.Single(withSub.Results);
+        Assert.Equal("Daire", withSub.Results[0].PredictedLabel);
+    }
+
+    [Fact]
+    public async Task PredictFolderAsync_MixedValidAndCorrupt_CollectsErrorsWithoutFailing()
+    {
+        using var service = new MlNetImageClassifierService();
+        var root = GetSolutionRoot();
+        var modelPath = Path.Combine(root, "YMH219.ImageClassifier", "Assets", "image-classifier-model.zip");
+        service.LoadModel(modelPath);
+
+        var mixedDir = Path.Combine(_tempDir, "mixed");
+        Directory.CreateDirectory(mixedDir);
+        File.Copy(
+            Path.Combine(root, "SampleImages", "ornek_kare_1.png"),
+            Path.Combine(mixedDir, "valid_kare.png"));
+        File.WriteAllBytes(Path.Combine(mixedDir, "broken.png"), [0, 1, 2, 3]);
+
+        var report = await service.PredictFolderAsync(mixedDir);
+
+        Assert.Single(report.Results);
+        Assert.Single(report.Errors);
+        Assert.Equal("broken.png", report.Errors[0].FileName);
+    }
+
+    [Fact]
+    public async Task PredictFolderAsync_WhenCancelled_ThrowsOperationCanceledException()
+    {
+        using var service = new MlNetImageClassifierService();
+        var root = GetSolutionRoot();
+        var modelPath = Path.Combine(root, "YMH219.ImageClassifier", "Assets", "image-classifier-model.zip");
+        service.LoadModel(modelPath);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.PredictFolderAsync(Path.Combine(root, "SampleImages"), cancellationToken: cts.Token));
     }
 
     public void Dispose()

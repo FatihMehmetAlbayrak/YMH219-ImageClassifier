@@ -1,5 +1,4 @@
 using Microsoft.ML;
-using Microsoft.ML.Data;
 using YMH219.ImageClassifier.Trainer;
 
 var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -10,14 +9,15 @@ if (!File.Exists(Path.Combine(solutionRoot, "YMH219-ImageClassifier.slnx")))
     solutionRoot = Directory.GetCurrentDirectory();
 }
 
-var datasetDir = Path.Combine(solutionRoot, "Dataset");
+int imagesPerCategory = GetIntArg(args, "--images-per-category", 200);
+var datasetDir = GetStringArg(args, "--dataset-dir", Path.Combine(solutionRoot, "Dataset"));
 var sampleDir = Path.Combine(solutionRoot, "SampleImages");
 var assetsDir = Path.Combine(solutionRoot, "YMH219.ImageClassifier", "Assets");
 Directory.CreateDirectory(assetsDir);
-var modelOutputPath = Path.Combine(assetsDir, "image-classifier-model.zip");
+var modelOutputPath = GetStringArg(args, "--output-model", Path.Combine(assetsDir, "image-classifier-model.zip"));
 
-Console.WriteLine("1/4 Sentetik goruntu veri seti olusturuluyor...");
-DatasetGenerator.GenerateDataset(datasetDir, imagesPerCategory: 200, seed: 42);
+Console.WriteLine($"1/4 Sentetik goruntu veri seti olusturuluyor (kategori basina {imagesPerCategory} goruntu)...");
+DatasetGenerator.GenerateDataset(datasetDir, imagesPerCategory: imagesPerCategory, seed: 42);
 DatasetGenerator.GenerateSampleFolder(sampleDir, imagesPerCategory: 3, seed: 2026);
 
 var records = Directory
@@ -72,13 +72,38 @@ var metrics = mlContext.MulticlassClassification.Evaluate(
     predictedLabelColumnName: "PredictedLabel");
 
 Console.WriteLine($"Dogrulama Sonuclari -> MicroAccuracy: {metrics.MicroAccuracy:P2}, MacroAccuracy: {metrics.MacroAccuracy:P2}, LogLoss: {metrics.LogLoss:F4}");
+Console.WriteLine("Karmasiklik Matrisi (Confusion Matrix):");
+Console.WriteLine(metrics.ConfusionMatrix.GetFormattedConfusionTable());
 
 Console.WriteLine("4/4 Tum veri setiyle final model kaydediliyor...");
 var finalModel = pipeline.Fit(fullData);
+var outputDir = Path.GetDirectoryName(Path.GetFullPath(modelOutputPath));
+if (!string.IsNullOrEmpty(outputDir))
+{
+    Directory.CreateDirectory(outputDir);
+}
 mlContext.Model.Save(finalModel, fullData.Schema, modelOutputPath);
 
 sw.Stop();
 Console.WriteLine($"Model basariyla kaydedildi: {modelOutputPath} ({sw.Elapsed.TotalSeconds:F2} sn)");
+
+static string GetStringArg(string[] args, string name, string defaultValue)
+{
+    for (int i = 0; i < args.Length - 1; i++)
+    {
+        if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+        {
+            return args[i + 1];
+        }
+    }
+    return defaultValue;
+}
+
+static int GetIntArg(string[] args, string name, int defaultValue)
+{
+    var val = GetStringArg(args, name, string.Empty);
+    return int.TryParse(val, out int parsed) && parsed > 0 ? parsed : defaultValue;
+}
 
 public sealed class ImageInputRecord
 {

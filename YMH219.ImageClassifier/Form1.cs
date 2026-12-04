@@ -9,6 +9,8 @@ public partial class Form1 : Form
     private readonly IImageClassifierService _classifierService;
     private readonly IResultExporter _resultExporter;
     private readonly List<ImagePredictionResult> _currentResults = [];
+    private CancellationTokenSource? _batchCts;
+    private const float LowConfidenceThreshold = 0.60f;
 
     public Form1()
         : this(new MlNetImageClassifierService(), new PredictionResultExporter())
@@ -64,6 +66,9 @@ public partial class Form1 : Form
             HeaderText = "Süre (ms)",
             FillWeight = 15
         });
+
+        cmbFilterCategory.Items.Add("Tümü");
+        cmbFilterCategory.SelectedIndex = 0;
     }
 
     private void TryLoadDefaultModel()
@@ -190,7 +195,11 @@ public partial class Form1 : Form
 
     public async Task ClassifyFolderAsync(string folderPath)
     {
+        _batchCts?.Dispose();
+        _batchCts = new CancellationTokenSource();
+
         ToggleBusy(true);
+        btnCancelBatch.Enabled = true;
         prgBatch.Value = 0;
         prgBatch.Visible = true;
         lblStatus.Text = "Klasördeki görüntüler analiz ediliyor...";
@@ -198,21 +207,17 @@ public partial class Form1 : Form
         try
         {
             var progress = new Progress<int>(p => prgBatch.Value = Math.Clamp(p, 0, 100));
-            var report = await _classifierService.PredictFolderAsync(folderPath, progress);
+            var report = await _classifierService.PredictFolderAsync(
+                folderPath,
+                includeSubdirectories: chkIncludeSubfolders.Checked,
+                progress: progress,
+                cancellationToken: _batchCts.Token);
 
             _currentResults.Clear();
             _currentResults.AddRange(report.Results);
-            dgvBatch.Rows.Clear();
 
-            foreach (var r in report.Results)
-            {
-                int rowIndex = dgvBatch.Rows.Add(
-                    r.FileName,
-                    r.PredictedLabel,
-                    $"{r.Confidence * 100f:F2}%",
-                    r.InferenceTime.TotalMilliseconds.ToString("F1"));
-                dgvBatch.Rows[rowIndex].Tag = r;
-            }
+            PopulateCategoryFilter(report.Results);
+            RefreshBatchGrid();
 
             if (report.Results.Count > 0)
             {
@@ -241,6 +246,10 @@ public partial class Form1 : Form
                     MessageBoxIcon.Information);
             }
         }
+        catch (OperationCanceledException)
+        {
+            lblStatus.Text = "Toplu tahmin kullanıcı tarafından iptal edildi.";
+        }
         catch (ModelNotFoundException ex)
         {
             lblStatus.Text = ex.Message;
@@ -258,9 +267,62 @@ public partial class Form1 : Form
         }
         finally
         {
+            btnCancelBatch.Enabled = false;
             prgBatch.Visible = false;
             ToggleBusy(false);
         }
+    }
+
+    private void btnCancelBatch_Click(object? sender, EventArgs e)
+    {
+        btnCancelBatch.Enabled = false;
+        lblStatus.Text = "İptal ediliyor...";
+        _batchCts?.Cancel();
+    }
+
+    private void PopulateCategoryFilter(IReadOnlyList<ImagePredictionResult> results)
+    {
+        cmbFilterCategory.SelectedIndexChanged -= cmbFilterCategory_SelectedIndexChanged;
+        cmbFilterCategory.Items.Clear();
+        cmbFilterCategory.Items.Add("Tümü");
+
+        foreach (var cat in results.Select(r => r.PredictedLabel).Distinct().OrderBy(c => c))
+        {
+            cmbFilterCategory.Items.Add(cat);
+        }
+
+        cmbFilterCategory.SelectedIndex = 0;
+        cmbFilterCategory.SelectedIndexChanged += cmbFilterCategory_SelectedIndexChanged;
+    }
+
+    private void RefreshBatchGrid()
+    {
+        dgvBatch.Rows.Clear();
+        var selectedFilter = cmbFilterCategory.SelectedItem?.ToString();
+
+        var filtered = string.IsNullOrEmpty(selectedFilter) || selectedFilter == "Tümü"
+            ? _currentResults
+            : _currentResults.Where(r => r.PredictedLabel == selectedFilter);
+
+        foreach (var r in filtered)
+        {
+            int rowIndex = dgvBatch.Rows.Add(
+                r.FileName,
+                r.PredictedLabel,
+                $"{r.Confidence * 100f:F2}%",
+                r.InferenceTime.TotalMilliseconds.ToString("F1"));
+            dgvBatch.Rows[rowIndex].Tag = r;
+
+            if (r.Confidence < LowConfidenceThreshold)
+            {
+                dgvBatch.Rows[rowIndex].DefaultCellStyle.BackColor = Color.FromArgb(255, 243, 205);
+            }
+        }
+    }
+
+    private void cmbFilterCategory_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        RefreshBatchGrid();
     }
 
     private void dgvBatch_SelectionChanged(object? sender, EventArgs e)
@@ -287,7 +349,7 @@ public partial class Form1 : Form
         using var dialog = new SaveFileDialog
         {
             Title = "Tahmin Sonuçlarını Kaydet",
-            Filter = "CSV Dosyası (*.csv)|*.csv|Metin Raporu (*.txt)|*.txt",
+            Filter = "CSV Dosyası (*.csv)|*.csv|JSON Dosyası (*.json)|*.json|Metin Raporu (*.txt)|*.txt",
             FileName = $"tahmin_sonuclari_{DateTime.Now:yyyyMMdd_HHmmss}"
         };
 
@@ -384,8 +446,26 @@ public partial class Form1 : Form
         }
     }
 
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Control && e.KeyCode == Keys.V && Clipboard.ContainsImage())
+        {
+            using var img = Clipboard.GetImage();
+            if (img is not null)
+            {
+                var tempPath = Path.Combine(Path.GetTempPath(), $"ymh219_paste_{DateTime.Now:yyyyMMdd_HHmmssfff}.png");
+                img.Save(tempPath, System.Drawing.Imaging.ImageFormat.Png);
+                ClassifySingleImage(tempPath);
+                e.Handled = true;
+            }
+        }
+        base.OnKeyDown(e);
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        _batchCts?.Cancel();
+        _batchCts?.Dispose();
         picPreview.Image?.Dispose();
         _classifierService.Dispose();
         base.OnFormClosed(e);

@@ -13,6 +13,8 @@ partial class Form1
     private FlowLayoutPanel pnlToolbar = null!;
     private Button btnSelectImage = null!;
     private Button btnBatchFolder = null!;
+    private Button btnCancelBatch = null!;
+    private CheckBox chkIncludeSubfolders = null!;
     private Button btnExport = null!;
     private Button btnClear = null!;
 
@@ -34,6 +36,9 @@ partial class Form1
     private DataGridView dgvScores = null!;
 
     private GroupBox grpBatchResults = null!;
+    private Panel pnlBatchFilter = null!;
+    private Label lblFilterCaption = null!;
+    private ComboBox cmbFilterCategory = null!;
     private DataGridView dgvBatch = null!;
 
     private StatusStrip statusStrip = null!;
@@ -58,6 +63,8 @@ partial class Form1
         pnlToolbar = new FlowLayoutPanel();
         btnSelectImage = new Button();
         btnBatchFolder = new Button();
+        btnCancelBatch = new Button();
+        chkIncludeSubfolders = new CheckBox();
         btnExport = new Button();
         btnClear = new Button();
         splitMain = new SplitContainer();
@@ -66,6 +73,9 @@ partial class Form1
         lblImageInfo = new Label();
         pnlRight = new Panel();
         grpBatchResults = new GroupBox();
+        pnlBatchFilter = new Panel();
+        lblFilterCaption = new Label();
+        cmbFilterCategory = new ComboBox();
         dgvBatch = new DataGridView();
         grpAllScores = new GroupBox();
         dgvScores = new DataGridView();
@@ -139,6 +149,8 @@ partial class Form1
         pnlToolbar.BackColor = Color.FromArgb(241, 245, 249);
         pnlToolbar.Controls.Add(btnSelectImage);
         pnlToolbar.Controls.Add(btnBatchFolder);
+        pnlToolbar.Controls.Add(btnCancelBatch);
+        pnlToolbar.Controls.Add(chkIncludeSubfolders);
         pnlToolbar.Controls.Add(btnExport);
         pnlToolbar.Controls.Add(btnClear);
         pnlToolbar.Dock = DockStyle.Top;
@@ -163,10 +175,28 @@ partial class Form1
         btnBatchFolder.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
         btnBatchFolder.ForeColor = Color.White;
         btnBatchFolder.Margin = new Padding(0, 2, 8, 2);
-        btnBatchFolder.Size = new Size(190, 34);
+        btnBatchFolder.Size = new Size(185, 34);
         btnBatchFolder.Text = "Klasörden Toplu Tahmin";
         btnBatchFolder.UseVisualStyleBackColor = false;
         btnBatchFolder.Click += btnBatchFolder_Click;
+
+        btnCancelBatch.BackColor = Color.FromArgb(220, 53, 69);
+        btnCancelBatch.Enabled = false;
+        btnCancelBatch.FlatAppearance.BorderSize = 0;
+        btnCancelBatch.FlatStyle = FlatStyle.Flat;
+        btnCancelBatch.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+        btnCancelBatch.ForeColor = Color.White;
+        btnCancelBatch.Margin = new Padding(0, 2, 8, 2);
+        btnCancelBatch.Size = new Size(75, 34);
+        btnCancelBatch.Text = "İptal";
+        btnCancelBatch.UseVisualStyleBackColor = false;
+        btnCancelBatch.Click += btnCancelBatch_Click;
+
+        chkIncludeSubfolders.AutoSize = true;
+        chkIncludeSubfolders.Font = new Font("Segoe UI", 9F);
+        chkIncludeSubfolders.Margin = new Padding(0, 9, 10, 2);
+        chkIncludeSubfolders.Text = "Alt Klasörler";
+        chkIncludeSubfolders.UseVisualStyleBackColor = true;
 
         btnExport.BackColor = Color.FromArgb(108, 117, 125);
         btnExport.Enabled = false;
@@ -175,8 +205,8 @@ partial class Form1
         btnExport.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
         btnExport.ForeColor = Color.White;
         btnExport.Margin = new Padding(0, 2, 8, 2);
-        btnExport.Size = new Size(195, 34);
-        btnExport.Text = "Sonuçları Kaydet (.csv/.txt)";
+        btnExport.Size = new Size(210, 34);
+        btnExport.Text = "Sonuçları Kaydet (.csv/.json/.txt)";
         btnExport.UseVisualStyleBackColor = false;
         btnExport.Click += btnExport_Click;
 
@@ -297,10 +327,27 @@ partial class Form1
 
         // grpBatchResults
         grpBatchResults.Controls.Add(dgvBatch);
+        grpBatchResults.Controls.Add(pnlBatchFilter);
         grpBatchResults.Dock = DockStyle.Fill;
         grpBatchResults.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
         grpBatchResults.Padding = new Padding(10);
         grpBatchResults.Text = "Toplu Klasör Tahmin Sonuçları";
+
+        pnlBatchFilter.Dock = DockStyle.Top;
+        pnlBatchFilter.Height = 34;
+        pnlBatchFilter.Controls.Add(cmbFilterCategory);
+        pnlBatchFilter.Controls.Add(lblFilterCaption);
+
+        lblFilterCaption.AutoSize = true;
+        lblFilterCaption.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+        lblFilterCaption.Location = new Point(2, 6);
+        lblFilterCaption.Text = "Kategori Filtresi:";
+
+        cmbFilterCategory.DropDownStyle = ComboBoxStyle.DropDownList;
+        cmbFilterCategory.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+        cmbFilterCategory.Location = new Point(110, 3);
+        cmbFilterCategory.Size = new Size(160, 23);
+        cmbFilterCategory.SelectedIndexChanged += cmbFilterCategory_SelectedIndexChanged;
 
         dgvBatch.AllowUserToAddRows = false;
         dgvBatch.AllowUserToDeleteRows = false;
@@ -326,6 +373,7 @@ partial class Form1
 
         // Form1
         AllowDrop = true;
+        KeyPreview = true;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         BackColor = Color.White;
