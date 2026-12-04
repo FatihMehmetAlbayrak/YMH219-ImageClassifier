@@ -1,3 +1,4 @@
+using System.Text.Json;
 using YMH219.ImageClassifier.Exceptions;
 using YMH219.ImageClassifier.Models;
 using YMH219.ImageClassifier.Services;
@@ -9,8 +10,10 @@ public partial class Form1 : Form
     private readonly IImageClassifierService _classifierService;
     private readonly IResultExporter _resultExporter;
     private readonly List<ImagePredictionResult> _currentResults = [];
+    private BatchPredictionReport? _lastBatchReport;
     private CancellationTokenSource? _batchCts;
     private const float LowConfidenceThreshold = 0.60f;
+    private static readonly string SettingsFilePath = Path.Combine(AppContext.BaseDirectory, "user-settings.json");
 
     public Form1()
         : this(new MlNetImageClassifierService(), new PredictionResultExporter())
@@ -73,6 +76,13 @@ public partial class Form1 : Form
 
     private void TryLoadDefaultModel()
     {
+        var savedModelPath = LoadSavedModelPath();
+        if (!string.IsNullOrWhiteSpace(savedModelPath) && File.Exists(savedModelPath))
+        {
+            LoadModelWithHandling(savedModelPath, showErrorDialog: false, persistPath: false);
+            return;
+        }
+
         var defaultModelPath = Path.Combine(AppContext.BaseDirectory, "Assets", "image-classifier-model.zip");
         if (!File.Exists(defaultModelPath))
         {
@@ -81,16 +91,20 @@ public partial class Form1 : Form
             return;
         }
 
-        LoadModelWithHandling(defaultModelPath, showErrorDialog: false);
+        LoadModelWithHandling(defaultModelPath, showErrorDialog: false, persistPath: false);
     }
 
-    private void LoadModelWithHandling(string modelPath, bool showErrorDialog)
+    private void LoadModelWithHandling(string modelPath, bool showErrorDialog, bool persistPath = true)
     {
         try
         {
             _classifierService.LoadModel(modelPath);
             SetModelStatus(true, $"Model Yüklü: {Path.GetFileName(modelPath)}");
             lblStatus.Text = $"Model başarıyla yüklendi: {modelPath}";
+            if (persistPath)
+            {
+                SaveModelPath(modelPath);
+            }
         }
         catch (ModelNotFoundException ex)
         {
@@ -156,6 +170,7 @@ public partial class Form1 : Form
 
             _currentResults.Clear();
             _currentResults.Add(result);
+            _lastBatchReport = null;
             dgvBatch.Rows.Clear();
 
             DisplayPreviewImage(result.ImagePath);
@@ -215,6 +230,7 @@ public partial class Form1 : Form
 
             _currentResults.Clear();
             _currentResults.AddRange(report.Results);
+            _lastBatchReport = report;
 
             PopulateCategoryFilter(report.Results);
             RefreshBatchGrid();
@@ -360,7 +376,14 @@ public partial class Form1 : Form
 
         try
         {
-            _resultExporter.Export(dialog.FileName, _currentResults);
+            if (_lastBatchReport is not null)
+            {
+                _resultExporter.Export(dialog.FileName, _lastBatchReport);
+            }
+            else
+            {
+                _resultExporter.Export(dialog.FileName, _currentResults);
+            }
             lblStatus.Text = $"Sonuçlar kaydedildi: {dialog.FileName}";
             MessageBox.Show("Tahmin sonuçları başarıyla kaydedildi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -374,6 +397,7 @@ public partial class Form1 : Form
     private void btnClear_Click(object? sender, EventArgs e)
     {
         _currentResults.Clear();
+        _lastBatchReport = null;
         dgvScores.Rows.Clear();
         dgvBatch.Rows.Clear();
 
@@ -443,6 +467,39 @@ public partial class Form1 : Form
             {
                 ClassifySingleImage(files[0]);
             }
+        }
+    }
+
+    private static string? LoadSavedModelPath()
+    {
+        try
+        {
+            if (!File.Exists(SettingsFilePath))
+            {
+                return null;
+            }
+            var json = File.ReadAllText(SettingsFilePath);
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("LastModelPath", out var prop)
+                ? prop.GetString()
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void SaveModelPath(string modelPath)
+    {
+        try
+        {
+            var payload = JsonSerializer.Serialize(new { LastModelPath = Path.GetFullPath(modelPath) });
+            File.WriteAllText(SettingsFilePath, payload);
+        }
+        catch
+        {
+            // Ayar dosyasi yazilamazsa sessizce devam et.
         }
     }
 

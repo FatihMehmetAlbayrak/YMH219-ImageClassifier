@@ -11,6 +11,7 @@ namespace YMH219.ImageClassifier.Services;
 public interface IResultExporter
 {
     void Export(string filePath, IEnumerable<ImagePredictionResult> results);
+    void Export(string filePath, BatchPredictionReport report);
 }
 
 public sealed class PredictionResultExporter : IResultExporter
@@ -22,10 +23,23 @@ public sealed class PredictionResultExporter : IResultExporter
 
     public void Export(string filePath, IEnumerable<ImagePredictionResult> results)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(results);
+        ExportCore(filePath, results.ToList(), []);
+    }
 
-        var items = results.ToList();
+    public void Export(string filePath, BatchPredictionReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ExportCore(filePath, report.Results.ToList(), report.Errors.ToList());
+    }
+
+    private static void ExportCore(
+        string filePath,
+        List<ImagePredictionResult> items,
+        List<BatchPredictionError> errors)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+
         var ext = Path.GetExtension(filePath).ToLowerInvariant();
 
         if (ext == ".json")
@@ -34,6 +48,7 @@ public sealed class PredictionResultExporter : IResultExporter
             {
                 OlusturmaTarihi = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 ToplamKayit = items.Count,
+                HataliDosyaSayisi = errors.Count,
                 Sonuclar = items.Select(r => new
                 {
                     DosyaAdi = r.FileName,
@@ -46,6 +61,12 @@ public sealed class PredictionResultExporter : IResultExporter
                         s.Label,
                         GuvenYuzde = Math.Round(s.Confidence * 100f, 2)
                     })
+                }),
+                Hatalar = errors.Select(e => new
+                {
+                    DosyaAdi = e.FileName,
+                    TamYol = e.ImagePath,
+                    Hata = e.ErrorMessage
                 })
             };
 
@@ -69,12 +90,29 @@ public sealed class PredictionResultExporter : IResultExporter
                     r.InferenceTime.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture),
                     EscapeCsv(all)));
             }
+
+            if (errors.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("HataliDosya;TamYol;HataMesaji");
+                foreach (var err in errors)
+                {
+                    sb.AppendLine(string.Join(";",
+                        EscapeCsv(err.FileName),
+                        EscapeCsv(err.ImagePath),
+                        EscapeCsv(err.ErrorMessage)));
+                }
+            }
         }
         else
         {
             sb.AppendLine("=== YMH 219 ML.NET Goruntu Siniflandirma Raporu ===");
             sb.AppendLine($"Olusturma Tarihi: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Toplam Kayit: {items.Count}");
+            if (errors.Count > 0)
+            {
+                sb.AppendLine($"Hatali / Atlanan Dosya: {errors.Count}");
+            }
             sb.AppendLine(new string('-', 60));
 
             foreach (var r in items)
@@ -84,6 +122,15 @@ public sealed class PredictionResultExporter : IResultExporter
                 sb.AppendLine($"Sure       : {r.InferenceTime.TotalMilliseconds:F1} ms");
                 sb.AppendLine("Tum Skorlar: " + string.Join(", ", r.AllScores.Select(s => $"{s.Label}={s.PercentageText}")));
                 sb.AppendLine(new string('-', 60));
+            }
+
+            if (errors.Count > 0)
+            {
+                sb.AppendLine("Hata Detaylari:");
+                foreach (var err in errors)
+                {
+                    sb.AppendLine($"- {err.FileName}: {err.ErrorMessage}");
+                }
             }
         }
 

@@ -166,6 +166,13 @@ public sealed class ClassifierServiceTests : IDisposable
         Assert.Single(report.Results);
         Assert.Single(report.Errors);
         Assert.Equal("broken.png", report.Errors[0].FileName);
+
+        var exporter = new PredictionResultExporter();
+        var reportTxt = Path.Combine(_tempDir, "batch_with_errors.txt");
+        exporter.Export(reportTxt, report);
+        var txtContent = File.ReadAllText(reportTxt);
+        Assert.Contains("Hatali / Atlanan Dosya: 1", txtContent);
+        Assert.Contains("broken.png", txtContent);
     }
 
     [Fact]

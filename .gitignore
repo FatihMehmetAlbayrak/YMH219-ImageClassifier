@@ -34,3 +34,7 @@ Thumbs.db
 ## Temporary training cache & generated full dataset
 **/dataset_cache/
 Dataset/
+
+## Local helper files (not tracked on GitHub)
+start.bat
+docs/GELISTIRME_ONERILERI.md
